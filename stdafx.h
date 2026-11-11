@@ -14,6 +14,7 @@
 #include <memory.h>
 #include <tchar.h>
 #include <vector>
+#include <string>
 
 #include <wrl.h>
 #include <d3d12.h>
