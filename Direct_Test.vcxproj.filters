@@ -41,6 +41,12 @@
     <Filter Include="Engine\03.Manager\SceneMgr">
       <UniqueIdentifier>{d4088f5f-fcf6-4435-bfd1-d388462d9935}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Engine\09.Shader">
+      <UniqueIdentifier>{6e283507-bd61-4aaf-9d8b-e2b40224d443}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Engine\05.Scene\TestScene">
+      <UniqueIdentifier>{34b54360-2e7e-415f-b48d-709a28d1765c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Resource.h">
@@ -80,7 +86,13 @@
       <Filter>Engine\04.Object</Filter>
     </ClInclude>
     <ClInclude Include="Mesh.h">
-      <Filter>Engine\04.Object</Filter>
+      <Filter>Engine\08.Mesh</Filter>
+    </ClInclude>
+    <ClInclude Include="Shader.h">
+      <Filter>Engine\09.Shader</Filter>
+    </ClInclude>
+    <ClInclude Include="TestScene.h">
+      <Filter>Engine\05.Scene\TestScene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -125,7 +137,18 @@
       <Filter>Engine\04.Object</Filter>
     </ClCompile>
     <ClCompile Include="Mesh.cpp">
-      <Filter>Engine\04.Object</Filter>
+      <Filter>Engine\08.Mesh</Filter>
     </ClCompile>
+    <ClCompile Include="Shader.cpp">
+      <Filter>Engine\09.Shader</Filter>
+    </ClCompile>
+    <ClCompile Include="TestScene.cpp">
+      <Filter>Engine\05.Scene\TestScene</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Shaders.hlsl">
+      <Filter>Engine\09.Shader</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

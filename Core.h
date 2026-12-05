@@ -2,6 +2,7 @@
 
 #include "Timer.h"
 #include "KeyMgr.h"
+#include "SceneMgr.h"
 
 class Core
 {
@@ -14,7 +15,7 @@ private:
 
 	IDXGIFactory4* dxgiFactory;
 	IDXGISwapChain3* dxgiSwapChain;
-	ID3D12Device* d3dDevice;
+	ID3D12Device* Device;
 
 	bool Msaa4xEnable = false;
 	UINT Msaa4xQualityLevels = 0;
@@ -22,19 +23,17 @@ private:
 	static const UINT SwapChainBuffers = 2;
 	UINT SwapChainBufferIndex;
 
-	ID3D12Resource* d3dRenderTargetBuffers[SwapChainBuffers];
-	ID3D12DescriptorHeap* d3dRtvDescriptorHeap;
+	ID3D12Resource* RenderTargetBuffers[SwapChainBuffers];
+	ID3D12DescriptorHeap* RtvDescriptorHeap;
 	UINT RtvDescriptorIncrementSize;
 
-	ID3D12Resource* d3dDepthStencilBuffer;
-	ID3D12DescriptorHeap* d3dDsvDescriptorHeap;
+	ID3D12Resource* DepthStencilBuffer;
+	ID3D12DescriptorHeap* DsvDescriptorHeap;
 	UINT DsvDescriptorIncrementSize;
 
-	ID3D12CommandQueue* d3dCommandQueue;
-	ID3D12CommandAllocator* d3dCommandAllocator;
-	ID3D12GraphicsCommandList* d3dCommandList;
-
-	ID3D12PipelineState* d3dPipelineState;
+	ID3D12CommandQueue* CommandQueue;
+	ID3D12CommandAllocator* CommandAllocator;
+	ID3D12GraphicsCommandList* CommandList;
 
 	ID3D12Fence* d3dFence;
 	UINT64 FenceValues[SwapChainBuffers];
@@ -42,6 +41,7 @@ private:
 
 	Timer coreTime;
 	KeyMgr KeyManager;
+	SceneMgr SceneManager;
 
 	_TCHAR FrameRate[50];
 public:

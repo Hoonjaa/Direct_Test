@@ -7,3 +7,10 @@ enum class SCENE_TYPE {
 
 	END,
 };
+
+enum class GROUP_TYPE {
+	DEFAULT,
+	TEST,
+
+	END = 32,
+};

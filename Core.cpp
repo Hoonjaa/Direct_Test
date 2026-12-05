@@ -8,20 +8,19 @@ Core::Core()
 
 	dxgiFactory = NULL;
 	dxgiSwapChain = NULL;
-	d3dDevice = NULL;
+	Device = NULL;
 
-	d3dCommandAllocator = NULL;
-	d3dCommandQueue = NULL;
-	d3dPipelineState = NULL;
-	d3dCommandList = NULL;
+	CommandAllocator = NULL;
+	CommandQueue = NULL;
+	CommandList = NULL;
 
 	for(int i = 0; i < SwapChainBuffers; i++)
-		d3dRenderTargetBuffers[i] = NULL;
-	d3dRtvDescriptorHeap = NULL;
+		RenderTargetBuffers[i] = NULL;
+	RtvDescriptorHeap = NULL;
 	RtvDescriptorIncrementSize = 0;
 
-	d3dDepthStencilBuffer = NULL;
-	d3dDsvDescriptorHeap = NULL;
+	DepthStencilBuffer = NULL;
+	DsvDescriptorHeap = NULL;
 	DsvDescriptorIncrementSize = 0;
 
 	SwapChainBufferIndex = 0;
@@ -48,8 +47,8 @@ int Core::Init(HWND handle, HINSTANCE hInstance)
 	
 	CreateDirect3DDevice();
 	CreateCommandQueueAndList();
-	CreateSwapChain();
 	CreateRtvAndDsvDescriptorHeaps();
+	CreateSwapChain();
 	CreateDepthStencilView();
 
 	coreTime.Init();
@@ -66,22 +65,21 @@ void Core::OnDestroy()
 	::CloseHandle(FenceEvent);
 
 	for (int i = 0; i < SwapChainBuffers; i++)
-		if (d3dRenderTargetBuffers[i]) d3dRenderTargetBuffers[i]->Release();
-	if (d3dRtvDescriptorHeap) d3dRtvDescriptorHeap->Release();
+		if (RenderTargetBuffers[i]) RenderTargetBuffers[i]->Release();
+	if (RtvDescriptorHeap) RtvDescriptorHeap->Release();
 
-	if (d3dDepthStencilBuffer) d3dDepthStencilBuffer->Release();
-	if (d3dDsvDescriptorHeap) d3dDsvDescriptorHeap->Release();
+	if (DepthStencilBuffer) DepthStencilBuffer->Release();
+	if (DsvDescriptorHeap) DsvDescriptorHeap->Release();
 
-	if (d3dCommandAllocator) d3dCommandAllocator->Release();
-	if (d3dCommandQueue) d3dCommandQueue->Release();
-	if (d3dPipelineState) d3dPipelineState->Release();
-	if (d3dCommandList) d3dCommandList->Release();
+	if (CommandAllocator) CommandAllocator->Release();
+	if (CommandQueue) CommandQueue->Release();
+	if (CommandList) CommandList->Release();
 
 	if (d3dFence) d3dFence->Release();
 
 	dxgiSwapChain->SetFullscreenState(FALSE, NULL);
 	if (dxgiSwapChain) dxgiSwapChain->Release();
-	if (d3dDevice) d3dDevice->Release();
+	if (Device) Device->Release();
 	if (dxgiFactory) dxgiFactory->Release();
 
 #if defined(_DEBUG)
@@ -96,35 +94,37 @@ void Core::Progress()
 {
 	coreTime.Update();
 	KeyManager.Update();
+	SceneManager.Update();
 
-	HRESULT hResult = d3dCommandAllocator->Reset();
-	hResult = d3dCommandList->Reset(d3dCommandAllocator, NULL);
+	HRESULT hResult = CommandAllocator->Reset();
+	hResult = CommandList->Reset(CommandAllocator, NULL);
 	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));
 	d3dResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	d3dResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	d3dResourceBarrier.Transition.pResource = d3dRenderTargetBuffers[SwapChainBufferIndex];
+	d3dResourceBarrier.Transition.pResource = RenderTargetBuffers[SwapChainBufferIndex];
 	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	d3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
-	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = d3dRtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	CommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = RtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 	d3dRtvCPUDescriptorHandle.ptr += (SwapChainBufferIndex * RtvDescriptorIncrementSize);
-	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = d3dDsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-	d3dCommandList->OMSetRenderTargets(1, &d3dRtvCPUDescriptorHandle, FALSE, &d3dDsvCPUDescriptorHandle);
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = DsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	CommandList->OMSetRenderTargets(1, &d3dRtvCPUDescriptorHandle, FALSE, &d3dDsvCPUDescriptorHandle);
 	float pfClearColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-	d3dCommandList->ClearRenderTargetView(d3dRtvCPUDescriptorHandle, pfClearColor, 0, NULL);
-	d3dCommandList->ClearDepthStencilView(d3dDsvCPUDescriptorHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, NULL);
+	CommandList->ClearRenderTargetView(d3dRtvCPUDescriptorHandle, pfClearColor, 0, NULL);
+	CommandList->ClearDepthStencilView(d3dDsvCPUDescriptorHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, NULL);
 	
 	//Render
+	SceneManager.Render(CommandList);
 
 	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	d3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
-	hResult = d3dCommandList->Close();
-	ID3D12CommandList* ppd3dCommandLists[] = { d3dCommandList };
-	d3dCommandQueue->ExecuteCommandLists(_countof(ppd3dCommandLists),
+	CommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	hResult = CommandList->Close();
+	ID3D12CommandList* ppd3dCommandLists[] = { CommandList };
+	CommandQueue->ExecuteCommandLists(_countof(ppd3dCommandLists),
 		ppd3dCommandLists);
 	WaitForGpuComplete();
 	dxgiSwapChain->Present(0, 0);
@@ -156,7 +156,7 @@ void Core::CreateSwapChain()
 	dxgiSwapChainDesc.Windowed = TRUE;
 	dxgiSwapChainDesc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
 
-	HRESULT hResult = dxgiFactory->CreateSwapChain(d3dCommandQueue,
+	HRESULT hResult = dxgiFactory->CreateSwapChain(CommandQueue,
 		&dxgiSwapChainDesc, (IDXGISwapChain**)&dxgiSwapChain);
 	SwapChainBufferIndex = dxgiSwapChain->GetCurrentBackBufferIndex();
 
@@ -192,14 +192,14 @@ void Core::CreateDirect3DDevice()
 		pd3dAdapter->GetDesc1(&dxgiAdapterDesc);
 		if (dxgiAdapterDesc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) continue;
 		if (SUCCEEDED(D3D12CreateDevice(pd3dAdapter, D3D_FEATURE_LEVEL_12_0,
-			_uuidof(ID3D12Device), (void**)&d3dDevice))) break;
+			_uuidof(ID3D12Device), (void**)&Device))) break;
 	}
 
 	if (!pd3dAdapter)
 	{
 		dxgiFactory->EnumWarpAdapter(__uuidof(IDXGIAdapter1), (void**)&pd3dAdapter);
 		D3D12CreateDevice(pd3dAdapter, D3D_FEATURE_LEVEL_11_0,
-			_uuidof(ID3D12Device), (void**)&d3dDevice);
+			_uuidof(ID3D12Device), (void**)&Device);
 	}
 
 	D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS d3dMsaaQualityLevels;
@@ -207,13 +207,13 @@ void Core::CreateDirect3DDevice()
 	d3dMsaaQualityLevels.SampleCount = 4;
 	d3dMsaaQualityLevels.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
 	d3dMsaaQualityLevels.NumQualityLevels = 0;
-	d3dDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS,
+	Device->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS,
 		&d3dMsaaQualityLevels, sizeof(D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS));
 	Msaa4xQualityLevels = d3dMsaaQualityLevels.NumQualityLevels;
 
 	Msaa4xEnable = (Msaa4xQualityLevels > 1) ? true : false;
 
-	hResult = d3dDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE,
+	hResult = Device->CreateFence(0, D3D12_FENCE_FLAG_NONE,
 		__uuidof(ID3D12Fence), (void**)&d3dFence);
 
 	FenceEvent = ::CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -227,13 +227,13 @@ void Core::CreateCommandQueueAndList()
 	::ZeroMemory(&d3dCommandQueueDesc, sizeof(D3D12_COMMAND_QUEUE_DESC));
 	d3dCommandQueueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
 	d3dCommandQueueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-	HRESULT hResult = d3dDevice->CreateCommandQueue(&d3dCommandQueueDesc, _uuidof(ID3D12CommandQueue), (void**)&d3dCommandQueue);
+	HRESULT hResult = Device->CreateCommandQueue(&d3dCommandQueueDesc, _uuidof(ID3D12CommandQueue), (void**)&CommandQueue);
 
-	hResult = d3dDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator), (void**)&d3dCommandAllocator);
+	hResult = Device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator), (void**)&CommandAllocator);
 
-	hResult =d3dDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, d3dCommandAllocator, NULL, __uuidof(ID3D12GraphicsCommandList), (void**)&d3dCommandList);
+	hResult =Device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, CommandAllocator, NULL, __uuidof(ID3D12GraphicsCommandList), (void**)&CommandList);
 
-	hResult = d3dCommandList->Close();
+	hResult = CommandList->Close();
 }
 
 void Core::CreateRtvAndDsvDescriptorHeaps()
@@ -244,24 +244,24 @@ void Core::CreateRtvAndDsvDescriptorHeaps()
 	d3dDescriptorHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 	d3dDescriptorHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 	d3dDescriptorHeapDesc.NodeMask = 0;
-	HRESULT hResult = d3dDevice->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void**)&d3dRtvDescriptorHeap);
+	HRESULT hResult = Device->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void**)&RtvDescriptorHeap);
 
-	RtvDescriptorIncrementSize = d3dDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	RtvDescriptorIncrementSize = Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
 	d3dDescriptorHeapDesc.NumDescriptors = 1;
 	d3dDescriptorHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-	hResult = d3dDevice->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void**)&d3dDsvDescriptorHeap);
+	hResult = Device->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void**)&DsvDescriptorHeap);
 
-	DsvDescriptorIncrementSize = d3dDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+	DsvDescriptorIncrementSize = Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 }
 
 void Core::CreateRenderTargetViews()
 {
-	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = d3dRtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = RtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 	for (UINT i = 0; i < SwapChainBuffers; i++)
 	{
-		dxgiSwapChain->GetBuffer(i, __uuidof(ID3D12Resource), (void**)&d3dRenderTargetBuffers[i]);
-		d3dDevice->CreateRenderTargetView(d3dRenderTargetBuffers[i], NULL, d3dRtvCPUDescriptorHandle);
+		dxgiSwapChain->GetBuffer(i, __uuidof(ID3D12Resource), (void**)&RenderTargetBuffers[i]);
+		Device->CreateRenderTargetView(RenderTargetBuffers[i], NULL, d3dRtvCPUDescriptorHandle);
 		d3dRtvCPUDescriptorHandle.ptr += RtvDescriptorIncrementSize;
 	}
 }
@@ -293,20 +293,21 @@ void Core::CreateDepthStencilView()
 	d3dClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	d3dClearValue.DepthStencil.Depth = 1.0f;
 	d3dClearValue.DepthStencil.Stencil = 0;
-	d3dDevice->CreateCommittedResource(&d3dHeapProperties, D3D12_HEAP_FLAG_NONE, &d3dResourceDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &d3dClearValue, __uuidof(ID3D12Resource), (void**)&d3dDepthStencilBuffer);
+	Device->CreateCommittedResource(&d3dHeapProperties, D3D12_HEAP_FLAG_NONE, &d3dResourceDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &d3dClearValue, __uuidof(ID3D12Resource), (void**)&DepthStencilBuffer);
 
-	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = d3dDsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-	d3dDevice->CreateDepthStencilView(d3dDepthStencilBuffer, NULL, d3dDsvCPUDescriptorHandle);
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = DsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	Device->CreateDepthStencilView(DepthStencilBuffer, NULL, d3dDsvCPUDescriptorHandle);
 }
 
 void Core::BuildObjects()
 {
-	d3dCommandList->Reset(d3dCommandAllocator, NULL);
+	CommandList->Reset(CommandAllocator, NULL);
 	//씬 매니저 Init
+	SceneManager.Init(Device, CommandList);
 
-	d3dCommandList->Close();
-	ID3D12CommandList* d3dCommandLists[] = { d3dCommandList }; //리스트 지금은 하나라 굳이 배열로 안해도 된다
-	d3dCommandQueue->ExecuteCommandLists(1, d3dCommandLists);
+	CommandList->Close();
+	ID3D12CommandList* d3dCommandLists[] = { CommandList }; //리스트 지금은 하나라 굳이 배열로 안해도 된다
+	CommandQueue->ExecuteCommandLists(1, d3dCommandLists);
 
 	WaitForGpuComplete();
 }
@@ -314,7 +315,7 @@ void Core::BuildObjects()
 void Core::WaitForGpuComplete()
 {
 	UINT64 nFenceValue = ++FenceValues[SwapChainBufferIndex];
-	HRESULT hResult = d3dCommandQueue->Signal(d3dFence, nFenceValue);
+	HRESULT hResult = CommandQueue->Signal(d3dFence, nFenceValue);
 	if (d3dFence->GetCompletedValue() < nFenceValue)
 	{
 		hResult = d3dFence->SetEventOnCompletion(nFenceValue, FenceEvent);
@@ -340,8 +341,8 @@ void Core::ChangeSwapChainState()
 	dxgiTargetParameters.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
 	dxgiSwapChain->ResizeTarget(&dxgiTargetParameters);
 
-	for (int i = 0; i < SwapChainBuffers; i++) if (d3dRenderTargetBuffers[i])
-		d3dRenderTargetBuffers[i]->Release();
+	for (int i = 0; i < SwapChainBuffers; i++) if (RenderTargetBuffers[i])
+		RenderTargetBuffers[i]->Release();
 
 	DXGI_SWAP_CHAIN_DESC dxgiSwapChainDesc;
 	dxgiSwapChain->GetDesc(&dxgiSwapChainDesc);
@@ -356,7 +357,7 @@ void Core::MoveToNextFrame()
 {
 	SwapChainBufferIndex = dxgiSwapChain->GetCurrentBackBufferIndex();
 	UINT64 nFenceValue = ++FenceValues[SwapChainBufferIndex];
-	HRESULT hResult = d3dCommandQueue->Signal(d3dFence, nFenceValue);
+	HRESULT hResult = CommandQueue->Signal(d3dFence, nFenceValue);
 	if (d3dFence->GetCompletedValue() < nFenceValue)
 	{
 		hResult = d3dFence->SetEventOnCompletion(nFenceValue, FenceEvent);

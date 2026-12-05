@@ -27,11 +27,11 @@ private:
 	int References = 0;
 };
 
-class CubeMesh : public Mesh
+class ColorCubeMesh : public Mesh
 {
 public:
-	CubeMesh(ID3D12Device* Device, ID3D12GraphicsCommandList* CommandList, float Width = 2.0f, float Height = 2.0f, float Depth = 2.0f);
-	virtual ~CubeMesh();
+	ColorCubeMesh(ID3D12Device* Device, ID3D12GraphicsCommandList* CommandList, float Width = 2.0f, float Height = 2.0f, float Depth = 2.0f, XMFLOAT4 Color = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f));
+	virtual ~ColorCubeMesh();
 };
 
 // 정점 클래스

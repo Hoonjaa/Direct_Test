@@ -41,6 +41,11 @@ using Microsoft::WRL::ComPtr;
 
 #pragma comment(lib, "dxguid.lib")
 
+extern ID3D12Resource* CreateBufferResource(ID3D12Device* Device, ID3D12GraphicsCommandList* CommandList, 
+	void* Data, UINT Bytes, D3D12_HEAP_TYPE HeapType = D3D12_HEAP_TYPE_UPLOAD, 
+	D3D12_RESOURCE_STATES ResourceStates = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, 
+	ID3D12Resource** UploadBuffer = NULL);
+
 namespace Vector3
 {
 	inline XMFLOAT3 XMVectorToFloat3(XMVECTOR& Vector)

@@ -99,7 +99,7 @@ void KeyMgr::Update()
 		MouseDelta.x = ptMouse.x - ptCenter.x;
 		MouseDelta.y = ptMouse.y - ptCenter.y;
 
-		SetCursorPos(ptCenter.x, ptCenter.y);
+		//SetCursorPos(ptCenter.x, ptCenter.y);
 	}
 	else {
 		for (int i = 0; i < (int)KEY::LAST; ++i) {
